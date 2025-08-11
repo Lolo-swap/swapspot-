@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwapSpot - Modern</title>
+<style>
+    body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; background: #fafafa; color: #333; }
+    header { background: linear-gradient(135deg, #ff6600, #ff8533); color: white; padding: 1rem; text-align: center; font-size: 1.5rem; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .container { max-width: 900px; margin: auto; padding: 1rem; }
+    .category-menu { display: flex; overflow-x: auto; gap: 0.5rem; padding: 0.5rem 0; }
+    .category-menu button { flex: 0 0 auto; background: #fff; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 20px; cursor: pointer; font-size: 0.9rem; }
+    .category-menu button.active { background: #ff6600; color: white; border-color: #ff6600; }
+    .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .item { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.08); display: flex; flex-direction: column; }
+    .item img { width: 100%; height: 140px; object-fit: cover; }
+    .item-content { padding: 0.5rem 0.8rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .item-content h3 { margin: 0; font-size: 1rem; }
+    .item-content p { margin: 0.2rem 0; font-size: 0.85rem; color: #666; }
+    .swap-btn { background: #ff6600; color: white; border: none; padding: 0.4rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; margin-top: 0.5rem; }
+    .success { color: green; font-size: 0.8rem; margin-top: 0.3rem; }
+    .fab { position: fixed; bottom: 20px; right: 20px; background: #ff6600; color: white; width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; box-shadow: 0 4px 8px rgba(0,0,0,0.2); cursor: pointer; }
+    /* Modal */
+    .modal { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: white; border-radius: 16px 16px 0 0; box-shadow: 0 -2px 8px rgba(0,0,0,0.1); padding: 1rem; animation: slideUp 0.3s ease-out; }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .modal.show { display: block; }
+    .modal input, .modal select, .modal button { width: 100%; padding: 0.5rem; margin: 0.3rem 0; font-size: 1rem; }
+    .close-btn { background: #ccc; border: none; border-radius: 6px; padding: 0.5rem; margin-top: 0.5rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header>SwapSpot</header>
+
+<div class="container">
+    <div class="category-menu" id="categoryMenu"></div>
+    <div id="items" class="items"></div>
+</div>
+
+<div class="fab" onclick="openModal()">+</div>
+
+<div class="modal" id="modal">
+    <h2>List an Item</h2>
+    <input type="text" id="itemName" placeholder="Item Name">
+    <select id="itemCategory">
+        <option value="Sports">Sports</option>
+        <option value="Electronics">Electronics</option>
+        <option value="Music">Music</option>
+        <option value="Home">Home</option>
+        <option value="Outdoors">Outdoors</option>
+    </select>
+    <input type="file" id="itemImage" accept="image/*">
+    <button onclick="listItem()">Add Item</button>
+    <button class="close-btn" onclick="closeModal()">Cancel</button>
+    <p id="listMessage"></p>
+</div>
+
+<script>
+// Sample categories
+const categories = ["All", "Sports", "Electronics", "Music", "Home", "Outdoors"];
+
+// Load items from localStorage or use defaults
+let items = JSON.parse(localStorage.getItem("swapspot_items_modern")) || [
+    { name: "Mountain Bike", category: "Sports", distance: getRandomDistance(), image: "https://via.placeholder.com/300", owner: "Alex" },
+    { name: "iPad Pro", category: "Electronics", distance: getRandomDistance(), image: "https://via.placeholder.com/300", owner: "Maria" },
+    { name: "Guitar", category: "Music", distance: getRandomDistance(), image: "https://via.placeholder.com/300", owner: "John" },
+    { name: "Kitchen Mixer", category: "Home", distance: getRandomDistance(), image: "https://via.placeholder.com/300", owner: "Sara" },
+    { name: "Camping Tent", category: "Outdoors", distance: getRandomDistance(), image: "https://via.placeholder.com/300", owner: "David" }
+];
+
+function getRandomDistance() {
+    return (Math.floor(Math.random() * 8) + 1) + " miles";
+}
+
+function saveItems() {
+    localStorage.setItem("swapspot_items_modern", JSON.stringify(items));
+}
+
+function renderCategories(activeCat = "All") {
+    const menu = document.getElementById("categoryMenu");
+    menu.innerHTML = "";
+    categories.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.textContent = cat;
+        if (cat === activeCat) btn.classList.add("active");
+        btn.onclick = () => { renderItems(cat); renderCategories(cat); };
+        menu.appendChild(btn);
+    });
+}
+
+function renderItems(filter = "All") {
+    const container = document.getElementById("items");
+    container.innerHTML = "";
+    items.filter(item => filter === "All" || item.category === filter)
+         .forEach((item, index) => {
+        const card = document.createElement("div");
+        card.className = "item";
+        card.innerHTML = `
+            <img src="${item.image}" alt="${item.name}">
+            <div class="item-content">
+                <div>
+                    <h3>${item.name}</h3>
+                    <p>${item.category} • ${item.distance} away</p>
+                </div>
+                <div>
+                    <button class="swap-btn" onclick="sendSwap(${index})">Propose Swap</button>
+                    <p id="msg-${index}"></p>
+                </div>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function sendSwap(index) {
+    const item = items[index];
+    document.getElementById(`msg-${index}`).innerHTML = `<span class="success">✅ Request sent to ${item.owner} for ${item.name}!</span>`;
+}
+
+function openModal() {
+    document.getElementById("modal").classList.add("show");
+}
+
+function closeModal() {
+    document.getElementById("modal").classList.remove("show");
+}
+
+function listItem() {
+    const name = document.getElementById("itemName").value.trim();
+    const category = document.getElementById("itemCategory").value;
+    const imageInput = document.getElementById("itemImage").files[0];
+
+    if (!name) {
+        document.getElementById("listMessage").innerHTML = "<span style='color:red'>Please provide item name.</span>";
+        return;
+    }
+
+    if (imageInput) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            items.push({ name, category, distance: "0 miles", image: e.target.result, owner: "You" });
+            saveItems();
+            closeModal();
+            renderItems();
+            renderCategories();
+        };
+        reader.readAsDataURL(imageInput);
+    } else {
+        items.push({ name, category, distance: "0 miles", image: "https://via.placeholder.com/300", owner: "You" });
+        saveItems();
+        closeModal();
+        renderItems();
+        renderCategories();
+    }
+
+    document.getElementById("itemName").value = "";
+    document.getElementById("itemImage").value = "";
+}
+
+renderCategories();
+renderItems();
+</script>
+
+</body>
+</html>
